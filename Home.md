@@ -1,15 +1,19 @@
-# Genome Assembly and Comparative Analysis Project
+# *Fusarium tricinctum* Genome Assembly Project
 
 ## Project Overview
-This project focuses on obtaining, assembling, and evaluating publicly available genome sequencing data for a selected organism. Genome assemblies will be generated using different sequencing data types and compared with an existing published reference genome.
+
+This project focuses on assembling and evaluating the genome of *Fusarium tricinctum* strain MsR-QD66 using publicly available sequencing data from Xu et al. (2025).
+
+The project will use PacBio HiFi reads to generate a de novo genome assembly and Hi-C sequencing data to investigate chromosome-level genome organization. The resulting assemblies will be evaluated and compared with the published chromosome-level reference genome.
 
 ## Project Objectives
-1. Identify a published genome assembly and associated sequencing data.
-2. Download and organize publicly available sequencing reads.
-3. Generate a genome assembly using PacBio HiFi sequencing data.
-4. Generate a second assembly incorporating Hi-C data, if available.
-5. Evaluate assembly quality using genome statistics and BUSCO completeness.
-6. Compare newly generated assemblies with the published reference genome.
+
+1. Obtain publicly available Illumina, PacBio HiFi, and Hi-C sequencing data.
+2. Generate a de novo genome assembly using PacBio HiFi reads.
+3. Incorporate Hi-C data for chromosome-level scaffolding.
+4. Evaluate assembly quality using genome statistics and BUSCO completeness.
+5. Compare the generated assemblies with the published reference genome.
+6. Assess how sequencing technologies influence genome assembly quality and organization.
 
 ## Wiki Navigation
 
@@ -22,11 +26,18 @@ This project focuses on obtaining, assembling, and evaluating publicly available
 
 ## Project Status
 
-- [ ] Select organism and genome publication
-- [ ] Locate sequencing data
-- [ ] Download sequencing reads
-- [ ] Perform HiFi-only assembly
-- [ ] Perform HiFi + Hi-C assembly
-- [ ] Evaluate assembly quality
-- [ ] Compare assemblies
+- [ ] Obtain sequencing datasets
+- [ ] Organize and verify sequencing files
+- [ ] Perform PacBio HiFi-only assembly
+- [ ] Evaluate initial assembly
+- [ ] Process Hi-C sequencing reads
+- [ ] Perform chromosome-level scaffolding
+- [ ] Evaluate final assembly
+- [ ] Compare with published reference genome
 - [ ] Complete project reflection
+
+## Primary Reference
+
+Xu, S., Sun, X., Li, X., et al. (2025). Chromosome-level genome assembly of *Fusarium tricinctum*, a fungal pathogen associated with root rot in alfalfa. *Scientific Data*, 12, 1676.
+
+https://doi.org/10.1038/s41597-025-05961-2
