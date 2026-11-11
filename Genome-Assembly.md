@@ -3,18 +3,18 @@
 
 ## Overview
 
-Two genome assemblies will be generated for *Fusarium tricinctum* strain MsR-QD66 to evaluate the effect of Hi-C data on genome assembly quality and chromosome-level organization.
+Two genome assemblies will be generated for *Fusarium tricinctum* strain MsR-QD66 to evaluate the effect of incorporating Hi-C data into a long-read genome assembly.
 
-The first assembly will use **PacBio HiFi long reads only**, providing a long-read-only reference assembly. The second assembly will incorporate both **PacBio HiFi reads and Hi-C short reads** to improve chromosome-scale organization.
+The first assembly will use PacBio HiFi long reads exclusively. The second assembly will incorporate both PacBio HiFi long reads and Hi-C paired-end reads. Both assemblies will be generated using **hifiasm**.
 
-Both assemblies will be generated using [hifiasm](https://github.com/chhylp123/hifiasm). Assembly statistics and completeness will be evaluated using BBMap and compleasm.
+The resulting assemblies will be evaluated using the same quality assessment procedures to determine whether the addition of Hi-C data improves assembly continuity and chromosome-scale organization.
 
-### Assembly pipelines
+### Assembly Pipelines
 
-| Pipeline | Input data | Assembly software | Purpose |
-|---|---|---|---|
-| Long-read-only | PacBio HiFi reads | hifiasm | Generate an assembly using long reads alone |
-| Hi-C-assisted | PacBio HiFi reads + Hi-C paired-end reads | hifiasm | Generate an assembly incorporating Hi-C linkage information |
+| Pipeline | Sequencing Data | Assembly Software |
+|---|---|---|
+| Long-read-only | PacBio HiFi long reads | hifiasm |
+| Hi-C-assisted | PacBio HiFi long reads + Hi-C paired-end reads | hifiasm |
 
 ---
 
@@ -22,7 +22,7 @@ Both assemblies will be generated using [hifiasm](https://github.com/chhylp123/h
 
 ### 1.1 Create the Conda Environment
 
-Create an environment containing the tools required for read preprocessing and assembly.
+Create a Conda environment containing the software required for read preprocessing and genome assembly.
 
 ```bash
 conda create -n assembly fastp fastplong hifiasm oatk samtools gfatools bbmap
@@ -34,25 +34,23 @@ Activate the environment:
 conda activate assembly
 ```
 
-Additional environments can be created for tools with conflicting dependencies, such as compleasm.
+### 1.2 Link the Raw Sequencing Data
 
-### 1.2 Link the Raw Sequencing Reads
-
-Create symbolic links to the raw sequencing data in the working directory.
+Create symbolic links to the raw sequencing files in the working directory.
 
 ```bash
 ln -s ../../raw_data/* .
 ```
 
-The input data include:
+The sequencing data include:
 
 - PacBio HiFi long reads
 - Hi-C paired-end Read 1
 - Hi-C paired-end Read 2
 
-### 1.3 Trim Hi-C Short Reads
+### 1.3 Trim Hi-C Paired-End Reads
 
-Hi-C paired-end reads will be trimmed using `fastp` to remove adapter sequences and poly-G tails before being used in the Hi-C-assisted assembly.
+The Hi-C short reads will be processed using `fastp` to remove adapter sequences and poly-G tails.
 
 Example SLURM script:
 
@@ -66,8 +64,8 @@ Example SLURM script:
 #SBATCH --partition=short
 #SBATCH --qos=short
 #SBATCH --time=3:00:00
-#SBATCH -o outfiles/%x_%A_%a.out
-#SBATCH -e outfiles/%x_%A_%a.err
+#SBATCH -o outfiles/%x_%A.out
+#SBATCH -e outfiles/%x_%A.err
 
 eval "$(conda shell.bash hook)"
 conda activate assembly
@@ -78,7 +76,7 @@ READ_2=HIC_R2.fastq.gz
 
 PREFIX=Ftricinctum_HiC
 
-# Output trimmed paired reads
+# Output trimmed reads
 TRIMMED_READ_1=${PREFIX}_trimmed_R1.fastq.gz
 TRIMMED_READ_2=${PREFIX}_trimmed_R2.fastq.gz
 
@@ -95,11 +93,11 @@ fastp \
     --html ${PREFIX}.html
 ```
 
-Replace `HIC_R1.fastq.gz` and `HIC_R2.fastq.gz` with the actual Hi-C read filenames.
+Replace the input filenames with the actual Hi-C read filenames.
 
 ### 1.4 Trim PacBio HiFi Long Reads
 
-PacBio HiFi reads will be processed using `fastplong`. Quality filtering will be disabled to avoid removing reads based on quality thresholds; the primary purpose of this step is to process the long-read input.
+PacBio HiFi reads will be processed using `fastplong`. Quality filtering will be disabled to retain reads regardless of quality-filtering thresholds.
 
 Example SLURM script:
 
@@ -120,7 +118,7 @@ eval "$(conda shell.bash hook)"
 conda activate assembly
 
 # Input PacBio HiFi reads
-FASTQ=FTRICINCTUM_HIFI.fastq.gz
+FASTQ=Ftricinctum_HiFi.fastq.gz
 
 TRIMMED_FASTQ=Ftricinctum_HiFi.trimmed.fastq
 PREFIX=Ftricinctum_HiFi
@@ -138,27 +136,27 @@ fastplong \
 bgzip $TRIMMED_FASTQ
 ```
 
-The resulting compressed long-read file will be used as the input for both assembly pipelines.
+The resulting trimmed PacBio HiFi reads will be used as the long-read input for both assembly pipelines.
 
-### 1.5 Read Quality Summary
+### 1.5 Read Quality Assessment
 
-After trimming, MultiQC will be used to compile the read quality reports.
+MultiQC will be used to combine the preprocessing reports.
 
 ```bash
 multiqc .
 ```
 
-The HTML and JSON reports generated by fastp and fastplong will provide information about read quality and preprocessing.
+The resulting HTML report will summarize read quality and preprocessing statistics.
 
 ---
 
 ## 2. Genome Assembly Using hifiasm
 
-The genome will be assembled using hifiasm. Two separate assemblies will be generated to compare the results obtained with and without Hi-C data.
+The genome will be assembled using hifiasm. Two independent assemblies will be generated to compare the effects of using long-read data alone versus incorporating Hi-C information.
 
 ### 2.1 Link the Trimmed Reads
 
-Link the trimmed PacBio HiFi reads and, for the Hi-C-assisted pipeline, the trimmed Hi-C reads.
+Link the trimmed sequencing files into the assembly directory.
 
 ```bash
 ln -s ../01_read_trimming/*trimmed*fastq.gz .
@@ -201,15 +199,15 @@ hifiasm \
     > ${PREFIX}.log 2>&1
 ```
 
-**Important:** The estimated genome size (`--hg-size`) should be adjusted to the expected genome size of the isolate. The value above is an example and should be confirmed before running the assembly.
+The `--hg-size` parameter specifies the estimated genome size. The value of 46 Mb is an initial estimate and should be confirmed against the expected genome size for MsR-QD66.
 
-This pipeline produces an assembly based exclusively on PacBio HiFi reads. It provides a baseline for evaluating the contribution of Hi-C data.
+This pipeline generates an assembly using PacBio HiFi reads exclusively and provides the baseline for comparison with the Hi-C-assisted assembly.
 
 ### 2.3 Pipeline B: Hi-C-Assisted Assembly
 
-The second assembly will use both PacBio HiFi long reads and trimmed Hi-C paired-end reads.
+The second assembly will incorporate both PacBio HiFi long reads and trimmed Hi-C paired-end reads.
 
-The Hi-C reads provide information about physical proximity between genomic regions, helping hifiasm resolve chromosome organization and potential assembly misjoins.
+Hi-C read pairs provide long-range linkage information that can help hifiasm resolve genomic relationships and improve assembly organization.
 
 Example SLURM script:
 
@@ -232,7 +230,7 @@ conda activate assembly
 # PacBio HiFi reads
 HIFI_READS=Ftricinctum_HiFi.trimmed.fastq.gz
 
-# Trimmed Hi-C paired-end reads
+# Trimmed Hi-C reads
 HIC_R1=Ftricinctum_HiC_trimmed_R1.fastq.gz
 HIC_R2=Ftricinctum_HiC_trimmed_R2.fastq.gz
 
@@ -254,11 +252,11 @@ hifiasm \
     > ${PREFIX}.log 2>&1
 ```
 
-**Description of hifiasm parameters:**
+#### Description of hifiasm parameters
 
 | Parameter | Description |
 |---|---|
-| `-o` | Prefix for output files |
+| `-o` | Output assembly prefix |
 | `-t 40` | Number of threads |
 | `--hg-size 46m` | Estimated genome size |
 | `--n-hap 1` | Number of haplotypes to assemble |
@@ -268,11 +266,13 @@ hifiasm \
 | `--h1` | Hi-C Read 1 input |
 | `--h2` | Hi-C Read 2 input |
 
-The Hi-C-specific parameters are used only in Pipeline B. The long-read-only pipeline does not include the `--h1` or `--h2` options or the Hi-C-specific reweighting and perturbation settings.
+The Hi-C-specific options are included only in Pipeline B. The long-read-only assembly does not include the Hi-C input or associated parameters.
+
+**Note:** Confirm that the hifiasm version installed on the cluster supports these parameters and that the selected settings are appropriate before running the assembly.
 
 ### 2.4 Convert Assembly Graphs to FASTA
 
-Hifiasm produces assembly graphs in GFA format. The primary contig sequences will be converted to FASTA using `gfatools`.
+Hifiasm generates assembly graphs in GFA format. The primary contig sequences will be converted to FASTA using `gfatools`.
 
 For the long-read-only assembly:
 
@@ -292,150 +292,18 @@ gfatools gfa2fa \
 
 The resulting FASTA files will be used for downstream assembly quality assessment.
 
-**Note:** Confirm the exact GFA filenames produced by the installed hifiasm version before running the conversion commands. Hifiasm output suffixes differ depending on the assembly mode.
+**Note:** Confirm the exact GFA filenames generated by hifiasm before running these commands. Output suffixes depend on the assembly mode and hifiasm version.
 
 ---
 
-## 3. Assembly Quality Assessment
+## 3. Expected Assembly Outputs
 
-Both assemblies will be evaluated using BBMap and compleasm. This will allow the long-read-only and Hi-C-assisted assemblies to be compared using the same quality assessment methods.
-
-### 3.1 Create a Conda Environment for Compleasm
-
-Compleasm and other assembly tools may have conflicting dependencies. Create a separate environment for compleasm.
-
-```bash
-conda create -n compleasm compleasm
-conda activate compleasm
-```
-
-### 3.2 Link the Assembly Files
-
-Link both assembly FASTA files into the quality assessment directory.
-
-```bash
-ln -s ../02_genome_assembly/*.fasta .
-```
-
-### 3.3 BBMap Assembly Statistics
-
-BBMap will be used to calculate basic assembly statistics, including assembly length, number of contigs, N50, and other sequence statistics.
-
-Example SLURM script:
-
-```bash
-#!/bin/bash
-#SBATCH --job-name=bbmap_stats
-#SBATCH --nodes=1
-#SBATCH --ntasks=2
-#SBATCH --mem=8G
-#SBATCH -A ACF-UTK0011
-#SBATCH --partition=short
-#SBATCH --qos=short
-#SBATCH --time=00:30:00
-#SBATCH -o outfiles/%x_%A.out
-#SBATCH -e outfiles/%x_%A.err
-
-eval "$(conda shell.bash hook)"
-conda activate assembly
-
-# Calculate statistics for both assemblies
-for ASM in *.fasta
-do
-    STATS=$(basename $ASM .fasta).stats.txt
-
-    stats.sh \
-        -Xmx8g \
-        in=$ASM \
-        > $STATS
-done
-```
-
-### 3.4 Compleasm Assembly Completeness
-
-Compleasm will be used to assess gene-space completeness by identifying conserved single-copy orthologs.
-
-The Sordariomycetes BUSCO lineage dataset will be used because *Fusarium tricinctum* belongs to the class Sordariomycetes.
-
-Example SLURM script:
-
-```bash
-#!/bin/bash
-#SBATCH --job-name=compleasm
-#SBATCH --nodes=1
-#SBATCH --ntasks=12
-#SBATCH --mem=50G
-#SBATCH -A ACF-UTK0011
-#SBATCH --partition=short
-#SBATCH --qos=short
-#SBATCH --time=3:00:00
-#SBATCH -o outfiles/%x_%A.out
-#SBATCH -e outfiles/%x_%A.err
-
-eval "$(conda shell.bash hook)"
-conda activate compleasm
-
-LINEAGE=sordariomycetes_odb12
-
-# Run compleasm on each assembly
-for ASM in *.fasta
-do
-    PREFIX=$(basename $ASM .fasta)
-    OUTDIR=${PREFIX}.COMPLEASM
-
-    echo "Assembly: $ASM"
-    echo "Output directory: $OUTDIR"
-    echo "Lineage: $LINEAGE"
-
-    compleasm run \
-        -a $ASM \
-        -o $OUTDIR \
-        -t 12 \
-        -l $LINEAGE
-done
-```
-
-Check the installed compleasm version before running:
-
-```bash
-compleasm --version
-```
-
-The workflow should use compleasm version 0.2.8 if following the original assignment procedure.
-
----
-
-## 4. Comparing the Two Assemblies
-
-The long-read-only and Hi-C-assisted assemblies will be compared using the BBMap and compleasm results.
-
-| Metric | Long-read-only assembly | Hi-C-assisted assembly |
-|---|---|---|
-| Total assembly length | To be determined | To be determined |
-| Number of contigs | To be determined | To be determined |
-| N50 | To be determined | To be determined |
-| L50 | To be determined | To be determined |
-| Largest contig | To be determined | To be determined |
-| GC content | To be determined | To be determined |
-| Complete BUSCOs | To be determined | To be determined |
-| Duplicated BUSCOs | To be determined | To be determined |
-| Fragmented BUSCOs | To be determined | To be determined |
-| Missing BUSCOs | To be determined | To be determined |
-
-The comparison will help determine whether the inclusion of Hi-C data improves assembly continuity and completeness. Particular attention will be given to contig continuity, genome completeness, and the organization of sequences into chromosome-scale assemblies.
-
-## 5. Expected Outputs
-
-The workflow should generate the following primary files:
-
-| File | Description |
+| Output | Description |
 |---|---|
 | `Ftricinctum_longread.p_ctg.fasta` | Primary contig assembly generated using PacBio HiFi reads only |
 | `Ftricinctum_hic.p_ctg.fasta` | Primary contig assembly generated using PacBio HiFi and Hi-C reads |
-| `*.stats.txt` | BBMap assembly statistics |
-| `*.COMPLEASM/` | Compleasm completeness results |
-| `*.fastplong-report.html` | PacBio HiFi read preprocessing report |
-| `*.html` | Hi-C read preprocessing report |
-| `multiqc_report.html` | Combined read quality report |
+| `Ftricinctum_longread.log` | Long-read-only assembly log |
+| `Ftricinctum_hic.log` | Hi-C-assisted assembly log |
+| `*.gfa` | Hifiasm assembly graph files |
 
-The two assemblies will be retained for downstream analysis and comparison with the published *F. tricinctum* MsR-QD66 genome assembly.
+Both FASTA assemblies will be retained for quality assessment and comparison with the published MsR-QD66 genome.
